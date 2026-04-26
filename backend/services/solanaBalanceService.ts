@@ -1,5 +1,6 @@
 import { Connection, PublicKey, LAMPORTS_PER_SOL } from "@solana/web3.js";
 import dotenv from "dotenv";
+import { getSolanaRpcUrl } from "../../config/chains";
 
 dotenv.config();
 
@@ -8,12 +9,14 @@ interface SolanaBalanceResponse {
 }
 
 class SolanaBalanceService {
-  private connection: Connection;
+  private connection?: Connection;
 
-  constructor() {
-    this.connection = new Connection(
-      process.env.SOLANA_MAINNET_RPC_URL as string
-    );
+  private getConnection(): Connection {
+    if (!this.connection) {
+      this.connection = new Connection(getSolanaRpcUrl());
+    }
+
+    return this.connection;
   }
 
   /**
@@ -27,7 +30,7 @@ class SolanaBalanceService {
   ): Promise<SolanaBalanceResponse> {
     try {
       const publicKey = new PublicKey(walletAddress);
-      const balance = await this.connection.getBalance(publicKey);
+      const balance = await this.getConnection().getBalance(publicKey);
 
       return {
         balance: parseFloat((balance / LAMPORTS_PER_SOL).toFixed(3)), // Convert lamports to SOL

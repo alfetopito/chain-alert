@@ -46,6 +46,7 @@ bot.onText(/\/help/, (msg) => {
     - /removewallet <address> : Remove a wallet from tracking
     - /listwallets : List your tracked wallets
     - /balance <address> : Get the balance of a wallet
+    Supported chains: ethereum, optimism, polygon, arbitrum, base, gnosis, bitcoin, solana
     `;
   bot.sendMessage(chatId, helpMessage);
 });

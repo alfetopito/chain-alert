@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document } from 'mongoose';
+import { getSupportedNetworks, SupportedNetworkSlug, WalletChainType } from '../../config/chains';
 
 // Interface for Token
 interface IToken {
@@ -11,7 +12,8 @@ interface IToken {
 // Interface for Wallet
 export interface IWallet extends Document {
   address: string;
-  chain: 'EVM' | 'SOLANA';
+  chain: WalletChainType;
+  network: SupportedNetworkSlug;
   userId: string;
   label?: string;
   tokens: IToken[];
@@ -39,7 +41,13 @@ const WalletSchema = new Schema<IWallet>({
   chain: { 
     type: String, 
     required: true,
-    enum: ['EVM', 'SOLANA']
+    enum: ['EVM', 'SOLANA', 'BITCOIN']
+  },
+  network: {
+    type: String,
+    required: true,
+    enum: getSupportedNetworks(),
+    index: true
   },
   userId: { 
     type: String, 
@@ -64,7 +72,7 @@ const WalletSchema = new Schema<IWallet>({
   versionKey: false
 });
 
-// Compound index for unique wallet per chain per user
-WalletSchema.index({ address: 1, chain: 1, userId: 1 }, { unique: true });
+// Compound index for unique wallet per network per user
+WalletSchema.index({ address: 1, network: 1, userId: 1 }, { unique: true });
 
 export const WalletModel = mongoose.model<IWallet>('Wallet', WalletSchema);

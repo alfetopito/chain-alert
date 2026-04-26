@@ -1,37 +1,57 @@
+import {
+  inferNetworkFromAddress,
+  isEvmNetwork,
+  normalizeNetwork,
+  SupportedNetworkSlug,
+} from "../../config/chains";
+import bitcoinService from "../services/bitcoinBalanceService";
 import evmService from "../services/evmBalanceService";
 import solanaService from "../services/solanaBalanceService";
 
 export interface WalletBalance {
-  chainType: "evm" | "solana";
-  balance: any;
-  chain?: string;
+  chainType: "evm" | "solana" | "bitcoin";
+  balance: unknown;
+  chain: SupportedNetworkSlug;
+  confirmedBalanceSats?: number;
+  unconfirmedBalanceSats?: number;
+  totalBalanceSats?: number;
+  transactionCount?: number;
 }
 
 export const getWalletBalance = async (
   walletAddress: string,
-  chain: string = "ethereum"
+  chain?: string
 ): Promise<WalletBalance> => {
-  try {
-    // Check if the address is EVM (starts with 0x) or Solana
-    if (walletAddress.startsWith("0x")) {
-      const balance = await evmService.getWalletBalance(
-        walletAddress,
-        chain as any
-      );
-      return {
-        chainType: "evm",
-        chain: balance.chain,
-        balance: balance.balance,
-      };
-    } else {
-      const balance = await solanaService.getWalletBalance(walletAddress);
-      return {
-        chainType: "solana",
-        balance: balance.balance,
-      };
-    }
-  } catch (error) {
-    console.error("Error fetching wallet balance:", error);
-    throw error;
+  const network = chain
+    ? normalizeNetwork(chain)
+    : inferNetworkFromAddress(walletAddress);
+
+  if (isEvmNetwork(network)) {
+    const balance = await evmService.getWalletBalance(walletAddress, network);
+    return {
+      chainType: "evm",
+      chain: balance.chain,
+      balance: balance.balance,
+    };
   }
+
+  if (network === "bitcoin") {
+    const balance = await bitcoinService.getWalletBalance(walletAddress);
+    return {
+      chainType: "bitcoin",
+      chain: "bitcoin",
+      balance: balance.balance,
+      confirmedBalanceSats: balance.confirmedBalanceSats,
+      unconfirmedBalanceSats: balance.unconfirmedBalanceSats,
+      totalBalanceSats: balance.totalBalanceSats,
+      transactionCount: balance.transactionCount,
+    };
+  }
+
+  const balance = await solanaService.getWalletBalance(walletAddress);
+  return {
+    chainType: "solana",
+    chain: "solana",
+    balance: balance.balance,
+  };
 };

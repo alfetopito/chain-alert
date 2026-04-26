@@ -10,12 +10,10 @@ describe("Wallet Routes Integration Tests", () => {
   let app: express.Application;
 
   beforeAll(async () => {
-    // Setup in-memory MongoDB server
     mongoServer = await MongoMemoryServer.create();
     const mongoUri = mongoServer.getUri();
     await mongoose.connect(mongoUri);
 
-    // Setup Express app
     app = express();
     app.use(express.json());
     app.use("/api/wallets", walletRoutes);
@@ -27,16 +25,15 @@ describe("Wallet Routes Integration Tests", () => {
   });
 
   beforeEach(async () => {
-    // Clear the database before each test
     await WalletModel.deleteMany({});
   });
 
   describe("POST /api/wallets/add", () => {
-    it("should add a new wallet", async () => {
+    it("should add and normalize a Gnosis wallet", async () => {
       const walletData = {
         userId: "testUser",
-        walletAddress: "0x123456789",
-        chainType: "ethereum",
+        walletAddress: "0x1234567890123456789012345678901234567890",
+        chainType: "gnosis",
       };
 
       const response = await request(app)
@@ -45,69 +42,101 @@ describe("Wallet Routes Integration Tests", () => {
         .expect(201);
 
       expect(response.body.message).toBe("Wallet added successfully");
-      expect(response.body.wallet).toMatchObject(walletData);
+      expect(response.body.wallet).toMatchObject({
+        userId: walletData.userId,
+        address: walletData.walletAddress,
+        chain: "EVM",
+        network: "gnosis",
+      });
 
-      // Verify wallet was saved to database
       const savedWallet = await WalletModel.findOne({
         userId: walletData.userId,
       });
-      expect(savedWallet).toMatchObject(walletData);
+      expect(savedWallet).toMatchObject({
+        userId: walletData.userId,
+        address: walletData.walletAddress,
+        chain: "EVM",
+        network: "gnosis",
+      });
     });
 
-    it("should return 500 if wallet data is invalid", async () => {
-      const invalidWalletData = {
+    it("should add and normalize a Bitcoin wallet", async () => {
+      const walletData = {
         userId: "testUser",
-        // Missing required fields
+        walletAddress: "bc1qexample",
+        chainType: "bitcoin",
       };
 
       const response = await request(app)
         .post("/api/wallets/add")
-        .send(invalidWalletData)
-        .expect(500);
+        .send(walletData)
+        .expect(201);
 
-      expect(response.body.message).toBe("Failed to add wallet");
+      expect(response.body.wallet).toMatchObject({
+        userId: walletData.userId,
+        address: walletData.walletAddress,
+        chain: "BITCOIN",
+        network: "bitcoin",
+      });
+    });
+
+    it("should return 400 if wallet data is invalid", async () => {
+      const response = await request(app)
+        .post("/api/wallets/add")
+        .send({ userId: "testUser" })
+        .expect(400);
+
+      expect(response.body.message).toBe("userId and walletAddress are required");
     });
   });
 
   describe("DELETE /api/wallets/remove", () => {
-    it("should remove an existing wallet", async () => {
-      // First add a wallet
-      const wallet = new WalletModel({
+    it("should remove an existing wallet for a specific network", async () => {
+      await new WalletModel({
         userId: "testUser",
-        walletAddress: "0x123456789",
-        chainType: "ethereum",
-      });
-      await wallet.save();
+        address: "0x1234567890123456789012345678901234567890",
+        chain: "EVM",
+        network: "ethereum",
+      }).save();
+
+      await new WalletModel({
+        userId: "testUser",
+        address: "0x1234567890123456789012345678901234567890",
+        chain: "EVM",
+        network: "base",
+      }).save();
 
       const response = await request(app)
         .delete("/api/wallets/remove")
         .send({
           userId: "testUser",
-          walletAddress: "0x123456789",
+          walletAddress: "0x1234567890123456789012345678901234567890",
+          chainType: "base",
         })
         .expect(200);
 
       expect(response.body.message).toBe("Wallet removed successfully");
 
-      // Verify wallet was removed from database
-      const deletedWallet = await WalletModel.findOne({ userId: "testUser" });
-      expect(deletedWallet).toBeNull();
+      const remainingWallets = await WalletModel.find({ userId: "testUser" });
+      expect(remainingWallets).toHaveLength(1);
+      expect(remainingWallets[0]).toMatchObject({ network: "ethereum" });
     });
   });
 
   describe("GET /api/wallets", () => {
     it("should list all wallets for a user", async () => {
-      // Add some test wallets
       const testWallets = [
         {
           userId: "testUser",
-          walletAddress: "0x123",
-          chainType: "ethereum",
+          address: "0x1234567890123456789012345678901234567890",
+          chain: "EVM",
+          network: "ethereum",
         },
         {
           userId: "testUser",
-          walletAddress: "0x456",
-          chainType: "bitcoin",
+          address: "bc1qexample",
+          chain: "BITCOIN",
+          network: "bitcoin",
         },
       ];
 

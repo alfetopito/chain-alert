@@ -35,6 +35,7 @@ Available commands:
 /removewallet <address> - Stop monitoring a wallet
 /list - List all monitored wallets
 /balance <address> - Get current balance of a wallet
+Supported chains: ethereum, optimism, polygon, arbitrum, base, gnosis, bitcoin, solana
       `;
       this.bot.sendMessage(chatId, helpMessage);
     });

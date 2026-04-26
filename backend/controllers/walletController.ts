@@ -1,34 +1,70 @@
+import {
+  getWalletChainType,
+  inferNetworkFromAddress,
+  normalizeNetwork,
+  SupportedNetworkSlug,
+} from "../../config/chains";
 import { WalletModel } from "../models/wallet-model";
+
+const resolveNetwork = (
+  address: string,
+  networkInput?: string
+): SupportedNetworkSlug => {
+  if (networkInput && networkInput.trim() !== "") {
+    return normalizeNetwork(networkInput);
+  }
+
+  return inferNetworkFromAddress(address);
+};
 
 /**
  * Adds a new wallet to the database.
  * @param userId - The ID of the user.
- * @param address - The address of the wallet.
- * @param chain - The blockchain type ('EVM' or 'SOLANA').
+ * @param address - The wallet address.
+ * @param chainOrNetwork - The network slug or broad chain type.
  * @returns The newly created wallet document.
  */
 export const addWallet = async (
   userId: string,
   address: string,
-  chain: "EVM" | "SOLANA"
+  chainOrNetwork?: string
 ) => {
+  const network = resolveNetwork(address, chainOrNetwork);
+  const chain = getWalletChainType(network);
+
   const newWallet = new WalletModel({
     userId,
     address,
     chain,
-    tokens: [], // Initialize with empty tokens array
+    network,
+    tokens: [],
   });
+
   return await newWallet.save();
 };
 
 /**
  * Removes a wallet from the database.
  * @param userId - The ID of the user.
- * @param address - The address of the wallet.
+ * @param address - The wallet address.
+ * @param chainOrNetwork - Optional network slug or broad chain type.
  * @returns The result of the delete operation.
  */
-export const removeWallet = async (userId: string, address: string) => {
-  return await WalletModel.deleteOne({ userId, address });
+export const removeWallet = async (
+  userId: string,
+  address: string,
+  chainOrNetwork?: string
+) => {
+  const query: { userId: string; address: string; network?: SupportedNetworkSlug } = {
+    userId,
+    address,
+  };
+
+  if (chainOrNetwork && chainOrNetwork.trim() !== "") {
+    query.network = normalizeNetwork(chainOrNetwork);
+  }
+
+  return await WalletModel.deleteOne(query);
 };
 
 /**

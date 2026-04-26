@@ -14,8 +14,20 @@ const router = express.Router();
  */
 router.post("/add", async (req, res) => {
   try {
-    const { userId, walletAddress, chainType } = req.body;
-    const wallet = await addWallet(userId, walletAddress, chainType);
+    const { userId, walletAddress, address, chainType, network } = req.body;
+    const walletAddressToAdd = walletAddress || address;
+    if (!userId || !walletAddressToAdd) {
+      res.status(400).json({
+        message: "userId and walletAddress are required",
+      });
+      return;
+    }
+
+    const wallet = await addWallet(
+      userId,
+      walletAddressToAdd,
+      network || chainType
+    );
     res.status(201).json({ message: "Wallet added successfully", wallet });
   } catch (error) {
     console.error("Error adding wallet:", error);
@@ -31,7 +43,7 @@ router.post("/add", async (req, res) => {
 router.get("/add/:userId/:walletAddress/:chainType", async (req, res) => {
   try {
     const { userId, walletAddress, chainType } = req.params;
-    const wallet = await addWallet(userId, walletAddress, chainType as 'EVM' | 'SOLANA');
+    const wallet = await addWallet(userId, walletAddress, chainType);
     res.status(201).json({ message: "Wallet added successfully", wallet });
   } catch (error) {
     console.error("Error adding wallet:", error);
@@ -46,8 +58,20 @@ router.get("/add/:userId/:walletAddress/:chainType", async (req, res) => {
  */
 router.delete("/remove", async (req, res) => {
   try {
-    const { userId, walletAddress } = req.body;
-    const result = await removeWallet(userId, walletAddress);
+    const { userId, walletAddress, address, chainType, network } = req.body;
+    const walletAddressToRemove = walletAddress || address;
+    if (!userId || !walletAddressToRemove) {
+      res.status(400).json({
+        message: "userId and walletAddress are required",
+      });
+      return;
+    }
+
+    const result = await removeWallet(
+      userId,
+      walletAddressToRemove,
+      network || chainType
+    );
     res.status(200).json({ message: "Wallet removed successfully", result });
   } catch (error) {
     console.error("Error removing wallet:", error);
@@ -63,7 +87,34 @@ router.delete("/remove", async (req, res) => {
 router.get("/remove/:userId/:walletAddress", async (req, res) => {
   try {
     const { userId, walletAddress } = req.params;
-    const result = await removeWallet(userId, walletAddress);
+    const { chainType, network } = req.query;
+    const chainOrNetwork =
+      typeof network === "string"
+        ? network
+        : typeof chainType === "string"
+        ? chainType
+        : undefined;
+    const result = await removeWallet(
+      userId,
+      walletAddress,
+      chainOrNetwork
+    );
+    res.status(200).json({ message: "Wallet removed successfully", result });
+  } catch (error) {
+    console.error("Error removing wallet:", error);
+    res.status(500).json({ message: "Failed to remove wallet", error });
+  }
+});
+
+/**
+ * @route GET /api/wallets/remove/:userId/:walletAddress/:chainType
+ * @description Remove a wallet from tracking via URL for a specific chain/network
+ * @access Public
+ */
+router.get("/remove/:userId/:walletAddress/:chainType", async (req, res) => {
+  try {
+    const { userId, walletAddress, chainType } = req.params;
+    const result = await removeWallet(userId, walletAddress, chainType);
     res.status(200).json({ message: "Wallet removed successfully", result });
   } catch (error) {
     console.error("Error removing wallet:", error);

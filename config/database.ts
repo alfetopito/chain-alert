@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { createClient } from 'redis';
 import winston from 'winston';
+import { WalletModel } from '../backend/models/wallet-model';
 
 // Configure logger
 const logger = winston.createLogger({
@@ -25,10 +26,7 @@ if (process.env.NODE_ENV !== 'production') {
 // MongoDB Connection
 export const connectMongoDB = async () => {
   try {
-    const mongoURI = process.env.MONGODB_URI;
-    if (!mongoURI) {
-      throw new Error('MONGODB_URI is not defined in environment variables');
-    }
+    const mongoURI = process.env.MONGODB_URI || 'mongodb://localhost:27017/chain-alert';
 
     // MongoDB connection options
     const options = {
@@ -39,6 +37,7 @@ export const connectMongoDB = async () => {
     };
 
     await mongoose.connect(mongoURI, options);
+    await WalletModel.syncIndexes();
     logger.info('MongoDB connected successfully');
 
     // Handle connection events

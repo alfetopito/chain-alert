@@ -1,7 +1,7 @@
 {
   "name": "chain-alert",
   "version": "1.0.0",
-  "description": "A backend-only application that allows users to monitor wallet addresses on EVM-compatible blockchains and Solana. The system tracks wallet balances, detects new token purchases, trades, or transactions, and sends real-time notifications via Telegram.",
+  "description": "A backend-only application that monitors wallet addresses on EVM-compatible blockchains, Bitcoin, and Solana.",
   "main": "index.js",
   "scripts": {
     "start": "ts-node backend/server.ts",

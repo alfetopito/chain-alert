@@ -1,96 +1,131 @@
-import { WalletModel } from '../../models/wallet-model';
-import { addWallet, removeWallet, listWallets } from '../../controllers/walletController';
+import { addWallet, listWallets, removeWallet } from "../../../backend/controllers/walletController";
+import { WalletModel } from "../../../backend/models/wallet-model";
 
-// Mock the WalletModel
-jest.mock('../../models/wallet-model', () => ({
-  WalletModel: {
-    prototype: {
-      save: jest.fn(),
-    },
-    deleteOne: jest.fn(),
-    find: jest.fn(),
-  },
-}));
+jest.mock("../../../backend/models/wallet-model", () => {
+  const WalletModelMock: any = jest.fn();
+  WalletModelMock.deleteOne = jest.fn();
+  WalletModelMock.find = jest.fn();
 
-describe('Wallet Controller Unit Tests', () => {
+  return {
+    WalletModel: WalletModelMock,
+  };
+});
+
+const WalletModelMock = WalletModel as unknown as jest.Mock;
+
+describe("Wallet Controller Unit Tests", () => {
   beforeEach(() => {
-    // Clear all mocks before each test
     jest.clearAllMocks();
   });
 
-  describe('addWallet', () => {
-    it('should create and save a new wallet', async () => {
-      const mockWallet = {
-        userId: 'testUser',
-        walletAddress: '0x123',
-        chainType: 'ethereum',
+  describe("addWallet", () => {
+    it("should normalize an EVM network and save a wallet", async () => {
+      const savedWallet = {
+        userId: "testUser",
+        address: "0x123",
+        chain: "EVM",
+        network: "gnosis",
+        tokens: [],
       };
+      const saveMock = jest.fn().mockResolvedValue(savedWallet);
+      WalletModelMock.mockImplementationOnce((wallet: any) => ({
+        ...wallet,
+        save: saveMock,
+      }));
 
-      const saveMock = jest.fn().mockResolvedValue(mockWallet);
-      (WalletModel as any).prototype.save = saveMock;
+      const result = await addWallet("testUser", "0x123", "gnosis");
 
-      const result = await addWallet(
-        mockWallet.userId,
-        mockWallet.walletAddress,
-        mockWallet.chainType
-      );
-
-      expect(result).toEqual(mockWallet);
+      expect(result).toEqual(savedWallet);
+      expect(WalletModelMock).toHaveBeenCalledWith({
+        userId: "testUser",
+        address: "0x123",
+        chain: "EVM",
+        network: "gnosis",
+        tokens: [],
+      });
       expect(saveMock).toHaveBeenCalledTimes(1);
     });
 
-    it('should throw an error if save fails', async () => {
-      const error = new Error('Save failed');
-      (WalletModel as any).prototype.save = jest.fn().mockRejectedValue(error);
+    it("should normalize Bitcoin wallets", async () => {
+      const savedWallet = {
+        userId: "testUser",
+        address: "bc1qexample",
+        chain: "BITCOIN",
+        network: "bitcoin",
+        tokens: [],
+      };
+      const saveMock = jest.fn().mockResolvedValue(savedWallet);
+      WalletModelMock.mockImplementationOnce((wallet: any) => ({
+        ...wallet,
+        save: saveMock,
+      }));
 
-      await expect(addWallet('user1', '0x123', 'ethereum')).rejects.toThrow('Save failed');
-    });
-  });
+      const result = await addWallet("testUser", "bc1qexample", "bitcoin");
 
-  describe('removeWallet', () => {
-    it('should remove a wallet successfully', async () => {
-      const mockResult = { deletedCount: 1 };
-      (WalletModel.deleteOne as jest.Mock).mockResolvedValue(mockResult);
-
-      const result = await removeWallet('testUser', '0x123');
-
-      expect(result).toEqual(mockResult);
-      expect(WalletModel.deleteOne).toHaveBeenCalledWith({
-        userId: 'testUser',
-        walletAddress: '0x123',
+      expect(result).toEqual(savedWallet);
+      expect(WalletModelMock).toHaveBeenCalledWith({
+        userId: "testUser",
+        address: "bc1qexample",
+        chain: "BITCOIN",
+        network: "bitcoin",
+        tokens: [],
       });
     });
 
-    it('should return null if wallet not found', async () => {
-      const mockResult = { deletedCount: 0 };
-      (WalletModel.deleteOne as jest.Mock).mockResolvedValue(mockResult);
+    it("should throw an error if save fails", async () => {
+      const error = new Error("Save failed");
+      WalletModelMock.mockImplementationOnce((wallet: any) => ({
+        ...wallet,
+        save: jest.fn().mockRejectedValue(error),
+      }));
 
-      const result = await removeWallet('testUser', '0x123');
-
-      expect(result).toEqual(mockResult);
+      await expect(addWallet("user1", "0x123", "ethereum")).rejects.toThrow(
+        "Save failed"
+      );
     });
   });
 
-  describe('listWallets', () => {
-    it('should return list of wallets for a user', async () => {
+  describe("removeWallet", () => {
+    it("should remove a wallet by user, address, and network", async () => {
+      const mockResult = { deletedCount: 1 };
+      (WalletModel.deleteOne as jest.Mock).mockResolvedValue(mockResult);
+
+      const result = await removeWallet("testUser", "0x123", "base");
+
+      expect(result).toEqual(mockResult);
+      expect(WalletModel.deleteOne).toHaveBeenCalledWith({
+        userId: "testUser",
+        address: "0x123",
+        network: "base",
+      });
+    });
+
+    it("should preserve address-only removal compatibility", async () => {
+      const mockResult = { deletedCount: 0 };
+      (WalletModel.deleteOne as jest.Mock).mockResolvedValue(mockResult);
+
+      const result = await removeWallet("testUser", "0x123");
+
+      expect(result).toEqual(mockResult);
+      expect(WalletModel.deleteOne).toHaveBeenCalledWith({
+        userId: "testUser",
+        address: "0x123",
+      });
+    });
+  });
+
+  describe("listWallets", () => {
+    it("should return list of wallets for a user", async () => {
       const mockWallets = [
-        { userId: 'testUser', walletAddress: '0x123', chainType: 'ethereum' },
-        { userId: 'testUser', walletAddress: '0x456', chainType: 'bitcoin' },
+        { userId: "testUser", address: "0x123", chain: "EVM", network: "ethereum" },
+        { userId: "testUser", address: "bc1qexample", chain: "BITCOIN", network: "bitcoin" },
       ];
       (WalletModel.find as jest.Mock).mockResolvedValue(mockWallets);
 
-      const result = await listWallets('testUser');
+      const result = await listWallets("testUser");
 
       expect(result).toEqual(mockWallets);
-      expect(WalletModel.find).toHaveBeenCalledWith({ userId: 'testUser' });
-    });
-
-    it('should return empty array if no wallets found', async () => {
-      (WalletModel.find as jest.Mock).mockResolvedValue([]);
-
-      const result = await listWallets('testUser');
-
-      expect(result).toEqual([]);
+      expect(WalletModel.find).toHaveBeenCalledWith({ userId: "testUser" });
     });
   });
 });

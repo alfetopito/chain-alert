@@ -6,6 +6,7 @@ export const NETWORK_HEX = {
   POLYGON_POS_MAINNET: "0x89", // Polygon PoS Mainnet
   ARBITRUM_MAINNET: "0xa4b1", // Arbitrum One Mainnet
   BASE_MAINNET: "0x2105", // Base Mainnet
+  GNOSIS_MAINNET: "0x64", // Gnosis Chain
   // Note: Starknet and Solana use different address formats and don't follow EVM hex chain IDs
   STARKNET_MAINNET: "SN_MAINNET", // Starknet uses different chain representation
   SOLANA_MAINNET: "mainnet-beta", // Solana uses different network naming
@@ -21,5 +22,7 @@ export const getNetworkHex = (network: NetworkName): string => {
 
 // Function to validate if a chain ID is supported
 export const isSupportedNetwork = (chainId: string): boolean => {
-  return (Object.values(NETWORK_HEX) as string[]).includes(chainId);
+  return Object.keys(NETWORK_HEX)
+    .map((network) => NETWORK_HEX[network as NetworkName])
+    .some((supportedChainId) => supportedChainId === chainId);
 };
